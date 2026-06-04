@@ -1,24 +1,47 @@
 {
-  "name": "buildwatch-tmp",
+  "name": "temp-init",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "build:sw": "esbuild src/sw.ts --bundle --outfile=public/sw.js --minify --platform=browser"
   },
   "dependencies": {
+    "@prisma/client": "^7.8.0",
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
+    "idb": "^8.0.3",
+    "jose": "^6.2.3",
+    "nanoid": "^5.1.11",
     "next": "16.2.7",
+    "prisma": "^7.8.0",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/supertest": "^7.2.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "dotenv": "^17.4.2",
+    "esbuild": "^0.28.0",
     "eslint": "^9",
     "eslint-config-next": "16.2.7",
-    "typescript": "^5"
+    "jsdom": "^29.1.1",
+    "msw": "^2.14.6",
+    "supertest": "^7.2.2",
+    "typescript": "^5",
+    "vitest": "^4.1.8",
+    "vitest-mock-extended": "^4.0.0"
   }
 }

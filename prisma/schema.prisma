@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         String    // owner | proxy | contractor
+  timezone     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  projects        Project[]
+  memberships     ProjectMember[]
+  submissions     Submission[]
+  approvedMilestones Milestone[]     @relation("ApprovedBy")
+  notifications   Notification[]
+  auditEvents     AuditEvent[]
+  invitesSent     InviteToken[]   @relation("InvitedBy")
+  invitesRedeemed InviteToken[]   @relation("ConsumedBy")
+  subscription    Subscription?
+
+  @@map("users")
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id])
+  name        String
+  location    String
+  buildType   String
+  startDate   DateTime
+  totalBudget Decimal  @db.Decimal(15, 2)
+  currency    String
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+
+  members     ProjectMember[]
+  milestones  Milestone[]
+  submissions Submission[]
+  aiReports   AIReport[]
+  auditEvents AuditEvent[]
+  invites     InviteToken[]
+
+  @@map("projects")
+}
+
+model ProjectMember {
+  projectId    String
+  project      Project @relation(fields: [projectId], references: [id])
+  userId       String
+  user         User    @relation(fields: [userId], references: [id])
+  role         String  // proxy | contractor
+  inviteStatus String  @default("joined")
+  joinedAt     DateTime @default(now())
+
+  @@id([projectId, userId])
+  @@map("project_members")
+}
+
+model Milestone {
+  id                  String   @id @default(cuid())
+  projectId           String
+  project             Project  @relation(fields: [projectId], references: [id])
+  name                String
+  order               Int
+  plannedCostTotal    Decimal  @db.Decimal(15, 2)
+  paymentScheduleType String   // single | tranche3
+  tranche1Planned     Decimal? @db.Decimal(15, 2)
+  tranche1Actual      Decimal? @db.Decimal(15, 2)
+  tranche2Planned     Decimal? @db.Decimal(15, 2)
+  tranche2Actual      Decimal? @db.Decimal(15, 2)
+  tranche3Planned     Decimal? @db.Decimal(15, 2)
+  tranche3Actual      Decimal? @db.Decimal(15, 2)
+  currency            String
+  status              String   @default("pending") // Pending | In Progress | Under Review | Approved | Locked
+  startDate           DateTime?
+  completedAt         DateTime?
+  approvedAt          DateTime?
+  approvedBy          String?
+  approver            User?    @relation("ApprovedBy", fields: [approvedBy], references: [id])
+
+  submissions Submission[]
+  aiReports   AIReport[]
+
+  @@map("milestones")
+}
+
+model Submission {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id])
+  milestoneId   String
+  milestone     Milestone @relation(fields: [milestoneId], references: [id])
+  submittedBy   String
+  user          User     @relation(fields: [submittedBy], references: [id])
+  caption       String?  @db.Text
+  geoLat        Float?
+  geoLng        Float?
+  geoAccuracy   Float?
+  geoAvailable  Boolean  @default(false)
+  status        String   @default("queued") // queued | delivered | reviewed | queried
+  createdAt     DateTime @default(now())
+  deliveredAt   DateTime?
+
+  photos    SubmissionPhoto[]
+  aiReport  AIReport?
+
+  @@map("submissions")
+}
+
+model SubmissionPhoto {
+  id                  String   @id @default(cuid())
+  submissionId        String
+  submission          Submission @relation(fields: [submissionId], references: [id])
+  storageKey          String
+  thumbnailKey        String
+  sizeBytes           Int
+  compressedSizeBytes Int
+  capturedAt          DateTime?
+  order               Int
+
+  @@map("submission_photos")
+}
+
+model AIReport {
+  id                   String   @id @default(cuid())
+  submissionId         String   @unique
+  submission           Submission @relation(fields: [submissionId], references: [id])
+  projectId            String
+  project              Project  @relation(fields: [projectId], references: [id])
+  milestoneId          String
+  milestone            Milestone @relation(fields: [milestoneId], references: [id])
+  status               String   @default("pending") // pending | complete | failed
+  overallAssessment    String?  @db.Text
+  progressIndicator    Int?
+  observations         Json?    
+  concerns             Json?    
+  photoQuality         String?
+  photoQualityNote     String?
+  recommendedOwnerAction String?
+  modelUsed            String?
+  generatedAt          DateTime @default(now())
+  createdAt            DateTime @default(now())
+
+  // AIreports is append-only — handled by logic, no update route.
+
+  @@map("ai_reports")
+}
+
+model Notification {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  type             String
+  title            String
+  body             String
+  relatedEntityId  String?
+  relatedEntityType String?
+  readAt           DateTime?
+  channel          String   // push | email | in_app
+  createdAt        DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model AuditEvent {
+  id           String   @id @default(cuid())
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id])
+  actorId      String
+  user         User     @relation(fields: [actorId], references: [id])
+  eventType    String
+  resourceId   String
+  resourceType String
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  // AuditEvents is append-only — no updatedAt
+
+  @@map("audit_events")
+}
+
+model InviteToken {
+  id               String   @id @default(cuid())
+  projectId        String
+  project          Project  @relation(fields: [projectId], references: [id])
+  invitedByUserId  String
+  inviter          User     @relation("InvitedBy", fields: [invitedByUserId], references: [id])
+  inviteeEmail     String
+  role             String   // proxy | contractor
+  status           String   @default("pending") // pending | consumed | invalidated
+  expiresAt        DateTime
+  consumedAt       DateTime?
+  consumedByUserId String?
+  consumer         User?    @relation("ConsumedBy", fields: [consumedByUserId], references: [id])
+
+  @@map("invite_tokens")
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id])
+  status               String   @default("trialing") // trialing | active | past_due | cancelled | expired
+  planId               String?
+  trialEndsAt          DateTime
+  currentPeriodEnd     DateTime?
+  flutterwaveCustomerId String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("subscriptions")
+}
+
+model WebhookEvent {
+  id                 String   @id @default(cuid())
+  flutterwaveEventId String   @unique
+  eventType          String
+  status             String   @default("processing") // processing | processed | failed
+  rawPayload         String   @db.Text
+  errorMessage       String?
+  processedAt        DateTime?
+  createdAt          DateTime @default(now())
+
+  @@map("webhook_events")
+}
+
+model PendingPayment {
+  id        String   @id @default(cuid())
+  txRef     String   @unique
+  ownerId   String
+  planId    String
+  amount    Decimal  @db.Decimal(15, 2)
+  currency  String
+  status    String   @default("pending") // pending | processed | failed | suspicious
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pending_payments")
+}
+
+model Inspector {
+  id                 String   @id @default(cuid())
+  name               String
+  qualifications     String?
+  registrationNumber String?
+  registrationBody   String?
+  location           String?
+  verified           Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  @@map("inspectors")
+}
